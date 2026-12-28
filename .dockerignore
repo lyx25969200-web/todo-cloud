@@ -1,0 +1,28 @@
+# ---- 依赖与构建产物 ----
+**/node_modules
+frontend/dist
+backend/static
+**/__pycache__
+*.pyc
+.venv
+venv
+
+# ---- 密钥与本地配置（绝不能进镜像）----
+**/.env
+**/.env.local
+**/.env.production
+**/*.db
+**/*.db-shm
+**/*.db-wal
+.git
+.gitignore
+.gitattributes
+
+# ---- 本地数据、文档与临时文件 ----
+backend/data
+docs
+temp
+*.log
+.DS_Store
+README.md
+miniprogram

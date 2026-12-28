@@ -1,0 +1,15 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+SQLAlchemy==2.0.36
+pydantic==2.10.4
+pydantic-settings==2.7.0
+PyJWT==2.10.1
+python-multipart==0.0.20
+# 截图上传与图片文字识别（本地 OCR）
+# 装上 Pillow/pytesseract 只代表能调用 OCR；真正的识别引擎 Tesseract 需单独安装，
+# 未安装时后端不会报错，只是 ocr_status 为 unavailable，前端会给出安装提示。
+Pillow==11.0.0
+pytesseract==0.3.13
+
+# PostgreSQL 驱动（仅在 DATABASE_URL 使用 postgresql+psycopg 时需要）
+psycopg[binary]==3.2.3

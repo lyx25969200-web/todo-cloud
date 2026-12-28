@@ -1,0 +1,7 @@
+# 统一换行符，避免在 Windows 上编辑后容器里的 shell 脚本因 CRLF 无法执行
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

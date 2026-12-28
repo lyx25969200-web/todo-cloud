@@ -1,0 +1,52 @@
+# ============================================================
+#  Render Blueprint —— Todo Cloud（Docker 单容器，Free 计划）
+#
+#  用法（推荐）：
+#    1. 把整个 todo-app 推到 GitHub 仓库；
+#    2. Neon 建库，复制连接串（形如 postgresql://user:pass@ep-xxx-pooler.../neondb?sslmode=require）；
+#    3. Render 控制台 New → Blueprint，选中该仓库，Render 会读这份文件创建服务；
+#    4. 在创建页把 DATABASE_URL 和 ADMIN_PASSWORD_HASH 两个 sync:false 的变量填上。
+#
+#  说明：DATABASE_URL / ADMIN_PASSWORD_HASH 标了 sync: false，
+#  表示「值不进 Git，由你在 Render 界面上填」，避免密码泄露。
+# ============================================================
+
+services:
+  - type: web
+    name: todo-cloud
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Neon 连接串，必须带上 sslmode=require。直接粘贴 Neon 控制台给出的串即可，
+      # 后端会自动把 postgresql:// 改写为 postgresql+psycopg://
+      - key: DATABASE_URL
+        sync: false
+      # JWT 签名密钥，由 Render 自动生成随机值，无需手动填
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      # 密码哈希（pbkdf2_sha256$...），用 backend/scripts/make_password_hash.py 生成
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      # 前端静态资源由后端托管（Dockerfile 已把前端产物拷到 /app/static）
+      - key: SERVE_STATIC
+        value: "true"
+      - key: STATIC_DIR
+        value: /app/static
+      # 附件目录：免费实例无持久盘，容器重建后这里的内容会丢（见部署文档）
+      - key: UPLOAD_DIR
+        value: /app/uploads
+      # 免费实例内存 512MB，OCR 引擎默认关闭
+      - key: OCR_ENABLED
+        value: "false"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "10080"

@@ -1,0 +1,29 @@
+# 依赖与构建产物
+node_modules/
+frontend/dist/
+backend/static/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# 本地数据与配置
+backend/data/
+backend/.env
+.env
+*.db
+*.db-wal
+*.db-shm
+pgdata/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# 生产环境变量（Render / Neon 用），绝不提交
+.env.production
+.env.*.local
