@@ -33,6 +33,12 @@
 postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
+> ⚠️ **主机前缀 `aws-0` / `aws-1` 因项目而异**（同一区域不同项目可能落在不同池化节点）。务必以 Supabase 控制台 **Connect 面板原样复制**的字符串为准，**不要手改前缀**，否则会报 **`tenant/user not found`**（这是前缀/主机不对，不是密码错）。
+>
+> **本项目实测（Region `ap-southeast-1`）：** 落在 **`aws-0-ap-southeast-1.pooler.supabase.com:5432`**；该主机上 **Session pooler（5432）与 Transaction pooler（6543）均可连通**，本项目选用 **5432 Session pooler**；反面验证 `aws-1-...:5432` 会直接报 `tenant/user not found`。
+>
+> **补充说明：** `database` 固定为 `postgres`，`user` 形如 `postgres.<project-ref>`，这两段都由控制台模板给出；示例里的 `<project-ref>` 只作占位符，**不要**把某个真实值当成通用写法。
+
 **三条铁律：**
 
 | 铁律 | 原因 |
@@ -55,7 +61,7 @@ python -c "from urllib.parse import quote;print(quote('你的密码', safe=''))"
 | 把端口从 `5432` 改成 `6543`（Transaction Pooler） | psycopg3 的 prepared statements 在事务模式下会冲突，本项目统一用 Session Pooler（5432） |
 | 手动改成 `postgresql+psycopg2://` | 项目装的是 psycopg 3，启动会报 `No module named 'psycopg2'` |
 | 自己往里加 `pgbouncer=true` | 那是 Prisma 专用参数，后端会当非法参数剔除（日志有提示），加了没用 |
-| 手改主机名里的 `aws-0` / `aws-1` 前缀 | 以控制台显示为准，原样复制 |
+| 手改主机名里的 `aws-0` / `aws-1` 前缀 | 前缀因项目而异，以控制台 Connect 面板原样复制为准；手改会报 `tenant/user not found`（本项目实测为 `aws-0`） |
 
 **完成标志：** 记事本里有一条同时含 `pooler.supabase.com:5432` 和 `?sslmode=require` 的连接串。
 
@@ -172,7 +178,7 @@ git push -u origin main
 
 | 变量 | 必填 | 填什么 | 作用 |
 |---|---|---|---|
-| `DATABASE_URL` | ✅ | `SUPABASE_URL` 整条（Session Pooler） | 数据源；缺了会退回容器内 SQLite，重启丢数据 |
+| `DATABASE_URL` | ✅ | `SUPABASE_URL` 整条（Session Pooler；主机前缀 `aws-0` / `aws-1` 以 Connect 面板为准，见第 1 步，手改会报 `tenant/user not found`） | 数据源；缺了会退回容器内 SQLite，重启丢数据 |
 | `SECRET_KEY` | ✅ | 第 2 步随机串 | JWT 签名 |
 | `ADMIN_USERNAME` | ✅ | `admin` 或自定 | 登录账号 |
 | `ADMIN_PASSWORD_HASH` | ✅ | `pbkdf2_sha256$...` 整串 | 登录密码，优先级高于明文 |
@@ -270,7 +276,8 @@ https://<服务名>.onrender.com/api/todos
 | 症状 | 原因 | 处理 |
 |---|---|---|
 | 打开网址 502 / Application failed to respond | 容器没监听平台注入的端口，或启动即崩溃 | 查日志有无 `Uvicorn running on http://0.0.0.0:`；确认没自己设 `PORT` |
-| 日志 `connection refused` / 启动一直超时 | 用了 `db.<project-ref>.supabase.co` 直连地址（仅 IPv6，Render 不可达） | 换成 Session Pooler 主机 `aws-0-ap-southeast-1.pooler.supabase.com:5432` |
+| 日志 `connection refused` / 启动一直超时 | 用了 `db.<project-ref>.supabase.co` 直连地址（仅 IPv6，Render 不可达） | 换成 Session Pooler 主机（本项目实测 `aws-0-ap-southeast-1.pooler.supabase.com:5432`，前缀以控制台为准） |
+| 日志 `tenant/user not found` | Pooler 主机前缀被手改成另一个值（`aws-0` / `aws-1` 因项目而异），或串来自别的项目 | 回「Connect」面板原样复制 Session Pooler 串，不要手改前缀；本项目实测落在 `aws-0-ap-southeast-1.pooler.supabase.com:5432` |
 | 日志 `password authentication failed` | 密码错 / 特殊字符没 URL 编码 / 密码被重置 / 用了旧串 | 回 Supabase「Connect → Session pooler」重拿，密码先 `quote(..., safe='')` 编码 |
 | 日志 `No module named 'psycopg2'` | `DATABASE_URL` 被写成 `+psycopg2` | 改回 `postgresql://`（后端会自动纠正驱动） |
 | 日志 `prepared statement ... already exists` | 用了 Transaction Pooler（6543） | 端口改回 `5432`，用 Session Pooler |

@@ -27,6 +27,7 @@ Supabase PostgreSQL（免费版，Session Pooler 端点）
 
 - **Render Web Service**（Docker）：监听平台注入的 `$PORT`；通过 `DATABASE_URL` 连接云数据库（TLS 必需）；**没有持久磁盘**。
 - **Supabase PostgreSQL**（免费版）：所有文字数据落在这里，容器重建不影响数据。
+- **Pooler 主机前缀**：上面示意图里的 `aws-0` / `aws-1` 前缀**因项目而异**，务必从控制台 Connect 面板原样复制，手改会报 `tenant/user not found`（详见 2.2）。
 
 一句话结论：**只要 `DATABASE_URL` 指向 Supabase Pooler 连接串，容器怎么重建数据都在。**
 
@@ -73,9 +74,19 @@ Supabase PostgreSQL（免费版，Session Pooler 端点）
 postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
-- `<project-ref>`：你的项目引用 ID（形如 `abcdefghijklmnop`，在项目 URL 里也能看到）。
+> ⚠️ **Pooler 主机前缀 `aws-0` / `aws-1` 因项目而异**（同一区域的不同项目也可能落在不同的池化节点）。务必以 Supabase 控制台 **Connect 面板原样复制**出来的字符串为准，**不要手工改写前缀**，否则会报 **`tenant/user not found`**（这个报错是前缀/主机不对，不是密码问题）。
+
+- `<project-ref>`：你的项目引用 ID（形如 `abcdefghijklmnop`，在项目 URL 里也能看到）。文档示例一律保持占位符形式，**不要**把某个真实 ref 当成通用值抄进别处。
 - `<password>`：2.1 里设的数据库密码。
-- 主机名里的 `aws-0` / `aws-1` 数字前缀以控制台实际显示为准，**原样复制不要手改**。
+- `database` **固定为 `postgres`**，`user` 形如 **`postgres.<project-ref>`**（例：`postgres.abcdefghijklmnop`）——这两段都由控制台模板给出，不要自己拼。
+- 主机名里的 `aws-0` / `aws-1` 数字前缀同上：以控制台实际显示为准，**原样复制不要手改**。
+
+**本项目实测结论（Region `ap-southeast-1`）：**
+
+- 本项目实际落在 **`aws-0-ap-southeast-1.pooler.supabase.com:5432`**，与上方示例形态一致；
+- 在该主机上 **Session pooler（`5432`）与 Transaction pooler（`6543`）均可连通**；
+- 本项目统一选用 **`5432` Session pooler**（原因见 2.4）；
+- 反面验证：把前缀换成 `aws-1-ap-southeast-1.pooler.supabase.com:5432` 会直接报 `tenant/user not found`，说明前缀必须照控制台显示，**不能按"同一区域都是同一个前缀"去猜**。
 
 ### 2.3 三条铁律
 
@@ -95,7 +106,7 @@ python -c "from urllib.parse import quote;print(quote('你的密码', safe=''))"
 
 ### 2.4 关于 Transaction Pooler（为什么本项目不选它）
 
-- Transaction Pooler 端口是 **`6543`**，同一个主机 `aws-0-ap-southeast-1.pooler.supabase.com`。
+- Transaction Pooler 端口是 **`6543`**，与 Session Pooler 是**同一个主机**（本项目实测为 `aws-0-ap-southeast-1.pooler.supabase.com`；`aws-0` / `aws-1` 前缀同样因项目而异，以控制台 Connect 面板原样复制为准，不要手改，否则报 `tenant/user not found`）。
 - 它按事务复用连接，因此 **psycopg3 的 prepared statements 必须关掉**（否则报 `prepared statement "..." already exists`），需要在代码里把 `prepare_threshold` 设为 `None`。
 - 本项目的 `backend/app/database.py` 只会对**主机名包含 `-pooler`** 的连接串自动关闭预处理语句（那是 Neon 的命名习惯）；Supabase 的主机名形如 `...1.pooler.supabase.com`，**不包含 `-pooler`**，不会被自动识别。
 - 结论：**本项目一律用 Session Pooler（5432）**，行为接近直连、语义最省心，不需要改代码。
@@ -105,7 +116,7 @@ python -c "from urllib.parse import quote;print(quote('你的密码', safe=''))"
 - **不要**自己加 `pgbouncer=true`：那是 Prisma 专用的参数，libpq/psycopg3 不认识。本项目的 `database.py` 会把非 libpq 参数剔除并在日志里打印「已忽略」提示，加了也没用。
 - **不要**手动把协议改成 `postgresql+psycopg2://`：项目装的是 `psycopg[binary]==3.2.3`（psycopg 3），写成 psycopg2 会启动即报 `ModuleNotFoundError: No module named 'psycopg2'`。保留 `postgresql://` 即可，后端会自动改写成 `postgresql+psycopg://`。
 
-**本步完成标志：** 记事本里有一条形如 `postgresql://postgres.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require` 的连接串，主机名含 `pooler.supabase.com`，结尾含 `?sslmode=require`。
+**本步完成标志：** 记事本里有一条形如 `postgresql://postgres.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require` 的连接串，主机名含 `pooler.supabase.com`，结尾含 `?sslmode=require`。**注意 `aws-0` / `aws-1` 前缀以你控制台的原样字符串为准**，本文示例中的 `aws-0` 仅代表本项目实测结果。
 
 ---
 
@@ -343,7 +354,7 @@ jobs:
 
 | 环境变量 | 生产建议值 | 作用 |
 |---|---|---|
-| `DATABASE_URL` | Supabase **Session Pooler** 连接串（`...pooler.supabase.com:5432/...?sslmode=require`） | 数据源；不设会退回容器内 SQLite（不持久，勿用于生产） |
+| `DATABASE_URL` | Supabase **Session Pooler** 连接串（`...pooler.supabase.com:5432/...?sslmode=require`；主机前缀 `aws-0` / `aws-1` 以控制台 Connect 面板为准，见 2.2） | 数据源；不设会退回容器内 SQLite（不持久，勿用于生产） |
 | `SECRET_KEY` | 随机 48 字节 | JWT 签名；默认值启动时会打警告 |
 | `ADMIN_USERNAME` | `admin` | 登录账号 |
 | `ADMIN_PASSWORD_HASH` | pbkdf2 哈希 | 登录密码（优先于明文） |
@@ -371,7 +382,8 @@ jobs:
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 日志 `connection refused` / 部署卡在启动 / 一直超时 | 用了 `db.<project-ref>.supabase.co` 直连地址（仅 IPv6，Render 不可达） | 改回 **Session Pooler** 主机 `aws-0-ap-southeast-1.pooler.supabase.com:5432` |
+| 日志 `connection refused` / 部署卡在启动 / 一直超时 | 用了 `db.<project-ref>.supabase.co` 直连地址（仅 IPv6，Render 不可达） | 改回 **Session Pooler** 主机（本项目实测 `aws-0-ap-southeast-1.pooler.supabase.com:5432`，前缀以控制台为准，见 2.2） |
+| 日志 `tenant/user not found` | Pooler 主机前缀被手工改写成了另一个值（`aws-0` / `aws-1` 因项目而异），或用了别的项目的连接串 | 回 Supabase「Connect」面板**原样复制** Session Pooler 连接串，**不要手改前缀**；本项目实测落在 `aws-0-ap-southeast-1.pooler.supabase.com:5432` |
 | 日志 `password authentication failed` | 密码错、密码含特殊字符没做 URL 编码、或数据库密码被重置过 | 回 Supabase「Connect → Session pooler」重新复制；密码含特殊字符先用 `urllib.parse.quote(..., safe='')` 编码 |
 | 日志 `prepared statement "..." already exists` | 用了 Transaction Pooler（6543）但没关 psycopg3 预处理 | 换回 **Session Pooler（5432）** |
 | 日志 `invalid connection option "xxx"` | 连接串带了 libpq 不认识的参数（如 `pgbouncer=true`） | 删掉该参数；后端也会自动剔除并打印「已忽略」提示 |
@@ -433,7 +445,10 @@ print("迁移完成")
 1) Supabase：sign-up 登录 → New project（Region = Singapore / ap-southeast-1）→ 记下数据库密码
 2) Supabase：Connect → Connection string → URI → 选 Session pooler → 复制
    postgresql://postgres.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
-   （密码含特殊字符先 URL 编码；不要用 db.<ref>.supabase.co 直连地址）
+   （主机前缀 aws-0 / aws-1 因项目而异 → 以 Connect 面板原样复制为准，手改会报 tenant/user not found；
+    本项目实测落在 aws-0-ap-southeast-1.pooler.supabase.com，5432 与 6543 都能连，本项目用 5432；
+    database 固定 postgres，user 形如 postgres.<ref>；密码含特殊字符先 URL 编码；
+    不要用 db.<ref>.supabase.co 直连地址）
 3) 本地：python -c "import secrets;print(secrets.token_urlsafe(48))"           → SECRET_KEY
 4) 本地：cd backend && python scripts/make_password_hash.py "密码"             → ADMIN_PASSWORD_HASH
 5) GitHub：新建私有仓库，push main（确认 .env / *.db 未提交）
