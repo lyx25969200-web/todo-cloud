@@ -14,7 +14,7 @@ fi
 
 case "${DATABASE_URL:-}" in
     sqlite:*)
-        echo "[entrypoint] 警告：DATABASE_URL 指向 SQLite。Render 免费实例无持久盘，容器重建/重新部署后数据会全部丢失，生产请改用 Neon PostgreSQL。"
+        echo "[entrypoint] 警告：DATABASE_URL 指向 SQLite。Render 免费实例无持久盘，容器重建/重新部署后数据会全部丢失，生产请改用 Supabase PostgreSQL。"
         ;;
     postgresql*)
         echo "[entrypoint] 数据库：PostgreSQL"

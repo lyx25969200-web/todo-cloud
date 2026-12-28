@@ -32,9 +32,10 @@ class Settings(BaseSettings):
     admin_password_hash: str = ""     # 可选，优先级高于明文；格式见 scripts/make_password_hash.py
 
     # ---------- 数据库 ----------
-    # 生产（Render + Neon）必须通过环境变量设成 PostgreSQL 连接串，例如：
-    #   postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
-    # 直接贴 Neon 控制台的串即可，数据库层会自动改写驱动前缀为 postgresql+psycopg。
+    # 生产（Render + Supabase）必须通过环境变量设成 PostgreSQL 连接串，例如：
+    #   postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+    # 直接贴 Supabase 控制台（Connect → Session pooler）的串即可，数据库层会自动改写驱动前缀为 postgresql+psycopg。
+    # 注意：不要用 db.<project-ref>.supabase.co 直连地址（仅 IPv6，Render 不可达）。
     # 留空则回退到本地 SQLite 文件（仅供开发/单机试用，Render 免费实例无持久盘，重启即丢）。
     database_url: str = ""
 

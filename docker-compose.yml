@@ -1,7 +1,7 @@
 # ============================================================
 #  本地开发 / 单机试用用（不是 Render 的部署文件）
 #
-#  生产部署请看：docs/DEPLOY_RENDER_NEON.md +
+#  生产部署请看：docs/DEPLOY_RENDER_SUPABASE.md（速查：docs/DEPLOY_CHECKLIST.md）+
 #  项目根目录 render.yaml、.env.production.example
 #  Render 免费实例没有持久盘，SQLite 与本地卷方案在平台上不成立。
 #

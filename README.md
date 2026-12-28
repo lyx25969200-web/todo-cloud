@@ -84,14 +84,15 @@ todo-app/
 │  ├─ vite.config.js          # 开发代理 /api -> 127.0.0.1:8000，构建输出 dist
 │  └─ package.json
 ├─ docs/API.md                # 接口清单与 curl 速查
-├─ docs/DEPLOY_RENDER_NEON.md # Render + Neon 免费部署完整操作手册（含免费额度与限制）
+├─ docs/DEPLOY_RENDER_SUPABASE.md # Render + Supabase 免费部署完整操作手册（含 Pooler 选型、Pause 保活、免费额度与限制）
+├─ docs/DEPLOY_CHECKLIST.md   # 上线操作清单（可勾选，照做即可）
 ├─ docker/entrypoint.sh       # 容器入口：读取平台注入的 $PORT，交给 uvicorn
 ├─ Dockerfile                 # 多阶段构建：Node 构建前端 -> Python 运行后端（非 root、健康检查）
 ├─ render.yaml                # Render Blueprint（Docker / Free 计划）部署配置
 ├─ docker-compose.yml         # 本地开发：单容器 + 可选 PostgreSQL（profile: postgres）
 ├─ start.ps1 / start.sh       # 一键启动（建 venv、装依赖、构建前端、起服务）
 ├─ .env.example               # 环境变量样例（根目录，供 Docker / compose 使用）
-├─ .env.production.example    # 生产环境变量模板（DATABASE_URL 指向 Neon 等）
+├─ .env.production.example    # 生产环境变量模板（DATABASE_URL 指向 Supabase 等）
 └─ README.md
 ```
 
@@ -388,22 +389,32 @@ python -c "import secrets;print(secrets.token_urlsafe(48))"
 
 目标形态：一台能跑 Docker 的小机器（或免费 PaaS），一个域名 + HTTPS，手机和电脑都访问同一个地址。
 
-### 8.0 想零成本先跑起来：Render（Docker）+ Neon（PostgreSQL）
+### 8.0 想零成本先跑起来：Render（Docker）+ Supabase（PostgreSQL）
 
 不想租服务器、也不想碰域名，可以直接用两家免费额度拼出一套可长期运行的线上地址：
 
 - **Render**：免费 Web Service（Docker），750 实例小时/月，15 分钟无访问休眠、冷启动约 1 分钟；**没有持久磁盘**。
-- **Neon**：免费 PostgreSQL，1GB 存储，5 分钟空闲 scale to zero。
+- **Supabase**：免费 PostgreSQL，Region 选 Singapore（`ap-southeast-1`），免费版数据库存储量级 500MB（以控制台为准）。
 
-因为有「无持久盘」这条，**生产环境不再使用 SQLite**，必须把 `DATABASE_URL` 指向 Neon；容器重建时只有 `/app/uploads` 里的截图附件会丢，文字数据都在 Neon 里。
+因为有「无持久盘」这条，**生产环境不再使用 SQLite**，必须把 `DATABASE_URL` 指向 Supabase；容器重建时只有 `/app/uploads` 里的截图附件会丢，文字数据都在 Supabase 里。
 
-完整操作步骤（Neon 建库 → 生成密钥 → 推 GitHub → Render 部署 → 验证 → 排错）见：
+连接串必须用 **Session Pooler** 端点（不要用 `db.<project-ref>.supabase.co` 直连地址，该地址仅 IPv6，Render 不可达）：
 
-**[docs/DEPLOY_RENDER_NEON.md](docs/DEPLOY_RENDER_NEON.md)**
+```text
+postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+> 密码含 `@ : / ? # & %` 等字符要先做 URL 编码；不要加 `pgbouncer=true`（Prisma 专用，后端会自动剔除非法参数）。
+
+⚠️ **Supabase 免费项目连续 1 周无流量会被暂停（Pause），且不会自动恢复** —— 需要每周至少一次真实访问，或定时请求 `/api/todos` 这类会查库的接口保活（`/api/health` 不查库，只能防 Render 休眠）。详见部署文档第 8 节。
+
+完整操作步骤（Supabase 建库 → 生成密钥 → 推 GitHub → Render 部署 → 验证 → 排错 → Pause 保活）见：
+
+**[docs/DEPLOY_RENDER_SUPABASE.md](docs/DEPLOY_RENDER_SUPABASE.md)**（想照着勾选执行，用 [docs/DEPLOY_CHECKLIST.md](docs/DEPLOY_CHECKLIST.md)）
 
 配套文件：`render.yaml`（Blueprint 配置）、`.env.production.example`（生产变量模板）。下文 8.1 / 8.2 是针对「自有服务器」的部署方式，仍然有效。
 
-改造完成后已在本机做过一轮等价验证（无 Docker 环境下用入口脚本同款参数启动 uvicorn）：端口注入、健康检查、静态页面托管、登录、自动建表、写入读回、PostgreSQL 驱动与连接参数、依赖清单一致性共 **18/18** 项通过，明细见部署文档第 13 节。唯一未验证的是 `docker build` 本身（本机无 Docker），首次在 Render 构建时请留意日志。
+改造完成后已在本机做过一轮等价验证（无 Docker 环境下用入口脚本同款参数启动 uvicorn）：端口注入、健康检查、静态页面托管、登录、自动建表、写入读回、PostgreSQL 驱动与连接参数、依赖清单一致性共 **18/18** 项通过，明细见部署文档第 14 节。唯一未验证的是 `docker build` 本身（本机无 Docker），首次在 Render 构建时请留意日志。
 
 ### 8.1 方案 A：单容器 + SQLite（最省事）
 
@@ -460,7 +471,7 @@ DATABASE_URL=postgresql+psycopg://todo:你的密码@db:5432/todo
 | **Fly.io** | 小额度免费 | ★★★★ | 必须显式挂 volume 到 `/app/data` 与 `/app/uploads`，否则重启数据全丢 |
 | **Render** | 免费 Web Service + 免费 Postgres | ★★★ | 免费实例会休眠（首次访问慢几十秒），**免费层没有持久磁盘**，只能用它的 Postgres 存数据；截图需换对象存储 |
 | **Railway** | 试用额度 | ★★★ | 部署体验好，按量计费；同样要挂 volume |
-| **Neon / Supabase** | 免费 Postgres | ★★★★ | 只给数据库，应用仍需部署到别处；把 `DATABASE_URL` 指过来即可，截图仍需本地卷或对象存储 |
+| **Supabase（本项目选用）/ Neon** | 免费 Postgres | ★★★★ | 只给数据库，应用仍需部署到别处；把 `DATABASE_URL` 指过来即可（本项目用 Supabase Session Pooler），截图仍需本地卷或对象存储 |
 | **Cloudflare Workers / Vercel** | 免费 | ★ | 适合纯 Serverless，但本项目需要常驻进程 + 文件落盘，改造量大，不推荐 |
 
 结论：**个人自用首选「廉价轻量云服务器 + Docker + SQLite + 域名 HTTPS」**，一年成本最低、运维最简单；只有多实例/多人时才有必要上 PostgreSQL。

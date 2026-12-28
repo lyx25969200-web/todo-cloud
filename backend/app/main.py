@@ -49,7 +49,7 @@ app.mount(settings.upload_url_prefix, StaticFiles(directory=str(UPLOAD_DIR)), na
 
 @app.on_event("startup")
 def on_startup() -> None:
-    # 自动建表：首次在 Render 上启动（或 Neon 从休眠唤醒）都会走这里，
+    # 自动建表：首次在 Render 上启动（或 Supabase 侧连接较慢时）都会走这里，
     # 内部带有限次重试，避免冷启动第一条连接超时直接让部署失败。
     init_db()
     logger.info("数据库已就绪：%s", mask_database_url(DATABASE_URL))
@@ -62,7 +62,7 @@ def on_startup() -> None:
 @app.get(f"{settings.api_prefix}/health", tags=["meta"])
 def health():
     # Render 的 Health Check Path 就配这个地址；只做存活判断，不查库，
-    # 避免 Neon 休眠唤醒把健康检查拖到超时。
+    # 避免数据库连接慢（如 Supabase 暂停后恢复）把健康检查拖到超时。
     return {"status": "ok", "app": settings.app_name, "version": app.version}
 
 

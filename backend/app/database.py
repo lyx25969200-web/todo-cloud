@@ -1,12 +1,12 @@
 """数据库连接：同一套代码通过 DATABASE_URL 在 SQLite / PostgreSQL 间切换。
 
-生产部署（Render + Neon）只用 PostgreSQL；SQLite 仅保留给本地开发与单机试用。
+生产部署（Render + Supabase）只用 PostgreSQL；SQLite 仅保留给本地开发与单机试用。
 
-为什么要在这里做 URL 规范化：Neon 控制台复制出来的连接串是 ``postgresql://...``，
+为什么要在这里做 URL 规范化：Supabase 控制台复制出来的连接串是 ``postgresql://...``，
 SQLAlchemy 见到这个前缀会默认去加载 **psycopg2** 驱动，而本项目依赖的是 **psycopg 3**
 （``psycopg[binary]``）。不改写前缀的话，容器一启动就会报
 ``ModuleNotFoundError: No module named 'psycopg2'``。这里统一改写为
-``postgresql+psycopg://``，用户直接把 Neon 的连接串贴进环境变量即可。
+``postgresql+psycopg://``，用户直接把 Supabase 的连接串贴进环境变量即可。
 """
 import logging
 import os
@@ -28,7 +28,7 @@ def normalize_database_url(url: str) -> str:
 
     - 空值 / 未设置            -> 本地 SQLite 文件（仅开发兜底）
     - postgres://              -> postgresql+psycopg://   （部分平台用这个旧前缀）
-    - postgresql://            -> postgresql+psycopg://   （Neon / Supabase 复制出来的样子）
+    - postgresql://            -> postgresql+psycopg://   （Supabase 复制出来的样子）
     - postgresql+psycopg2://   -> postgresql+psycopg://   （镜像里没装 psycopg2）
     """
     raw = (url or "").strip()
@@ -130,21 +130,23 @@ if IS_SQLITE:
             os.makedirs(abs_dir, exist_ok=True)
     connect_args = {"check_same_thread": False}
 else:
-    # PostgreSQL（Neon / Supabase / 自建）连接参数
+    # PostgreSQL（Supabase / 自建）连接参数
     host = (urlsplit(DATABASE_URL).hostname or "").lower()
     connect_args = {"connect_timeout": 10, "application_name": "todo-cloud"}
     if host.endswith("-pooler") or "-pooler." in host or _USE_PGBOUNCER:
-        # Neon 连接池端点（PgBouncer transaction 模式）不兼容 prepared statements，
+        # 连接池端点（PgBouncer transaction 模式）不兼容 prepared statements，
         # 关掉 psycopg3 的自动 prepare，否则会出现 "prepared statement already exists"
-        # （连接串里带了 pgbouncer=true 的托管商同理）
+        # （连接串里带了 pgbouncer=true 的托管商同理）。
+        # 注意：Supabase 的 Session Pooler 主机名形如 "...1.pooler.supabase.com"，不含 "-pooler"，
+        # 不会命中这里；本项目首选用 Session Pooler（5432），因此不需要关闭预处理语句。
         connect_args["prepare_threshold"] = None
     engine_kwargs.update(
         {
-            # 免费套餐连接数很紧，池子开小一点，避免把 Neon 连接数打满
+            # 免费套餐连接数很紧（Session Pooler 端同样有上限），池子开小一点
             "pool_size": 3,
             "max_overflow": 2,
             "pool_timeout": 15,
-            # Neon 免费版 5 分钟无活动会 suspend，回收空闲连接避免复用已断开的连接
+            # 云库 / Pooler 侧会回收长时间空闲的连接，池子里定期换新，避免复用已断开的连接
             "pool_recycle": 280,
         }
     )
@@ -180,7 +182,7 @@ def get_db():
 def init_db(retries: int = 3, delay_seconds: float = 3.0) -> None:
     """建表（首次启动自动执行，无需手动迁移）。
 
-    Neon 免费库从休眠中被唤醒时，第一条连接可能要等几秒甚至超时，
+    Supabase 免费库被暂停（Pause）后恢复、或容器冷启动时，第一条连接可能要等几秒甚至超时，
     所以这里对建表做有限次重试，避免第一次冷启动就部署失败。
     """
     from . import models  # noqa: F401  确保模型已注册

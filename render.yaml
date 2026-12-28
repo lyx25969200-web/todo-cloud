@@ -3,7 +3,10 @@
 #
 #  用法（推荐）：
 #    1. 把整个 todo-app 推到 GitHub 仓库；
-#    2. Neon 建库，复制连接串（形如 postgresql://user:pass@ep-xxx-pooler.../neondb?sslmode=require）；
+#    2. Supabase 建库（Region 选 Southeast Asia (Singapore) / ap-southeast-1），
+#       点 Connect → Connection string → URI → Connection Method 选 Session pooler，复制连接串
+#       （形如 postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require）；
+#       注意：不要用 db.<project-ref>.supabase.co 直连地址，该地址仅解析 IPv6，Render 容器不可达；
 #    3. Render 控制台 New → Blueprint，选中该仓库，Render 会读这份文件创建服务；
 #    4. 在创建页把 DATABASE_URL 和 ADMIN_PASSWORD_HASH 两个 sync:false 的变量填上。
 #
@@ -23,7 +26,11 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
-      # Neon 连接串，必须带上 sslmode=require。直接粘贴 Neon 控制台给出的串即可，
+      # Supabase 连接串，必须是 Session pooler 端点（端口 5432），形如：
+      #   postgresql://postgres.<project-ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+      # 必须带上 sslmode=require；密码若含 @ : / ? # & % 等字符要先做 URL 编码；
+      # 禁止使用 db.<project-ref>.supabase.co 直连地址（仅 IPv6，Render 不可达）；
+      # 不要加 pgbouncer=true（那是 Prisma 专用参数，会被后端当非法参数剔除）。
       # 后端会自动把 postgresql:// 改写为 postgresql+psycopg://
       - key: DATABASE_URL
         sync: false

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # ============================================================
 #  Todo Cloud —— 单容器镜像（前端构建产物 + FastAPI 后端）
-#  目标平台：Render Web Service（Docker / Free 实例）+ Neon PostgreSQL（Free）
+#  目标平台：Render Web Service（Docker / Free 实例）+ Supabase PostgreSQL（Free，Session Pooler）
 #
 #  本地构建与运行：
 #    docker build -t todo-cloud .
