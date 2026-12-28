@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: d2198a13528c9234b49e3d16f9437b6c_0cf42233026811f2b8f452540038ca45
+    ReservedCode1: 2UJ5LquEpX90dQnUNkb7SRbtPF+3Zu+YVp75gohyWGWuUPWhNgWKleWb8WuWWeBhkurTvMqehqPK1WqVswrBYZUAqlZbP9vKBwAwAgGooJgcF1/MScAGbU3a9VFm+amM7bpdsSDEXr2MAzw/kjNjzK8nyqtYmpVKWgaBFKHMmO0s12+njYV39AybyMw=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: d2198a13528c9234b49e3d16f9437b6c_0cf42233026811f2b8f452540038ca45
+    ReservedCode2: 2UJ5LquEpX90dQnUNkb7SRbtPF+3Zu+YVp75gohyWGWuUPWhNgWKleWb8WuWWeBhkurTvMqehqPK1WqVswrBYZUAqlZbP9vKBwAwAgGooJgcF1/MScAGbU3a9VFm+amM7bpdsSDEXr2MAzw/kjNjzK8nyqtYmpVKWgaBFKHMmO0s12+njYV39AybyMw=
+---
+
 # 部署到 Render（Docker，免费实例）+ Supabase（免费 PostgreSQL）
 
 ## 0. 先看清部署形态
@@ -460,4 +471,5 @@ print("迁移完成")
 合计 **18/18** 项通过。唯一未能在本机验证的是 `docker build` 本身（本机没有 Docker 环境），因此首次在 Render 构建时请留意第 11 节中的 `npm ci` 与内存相关条目。
 
 > 说明：以上验证针对「连接串规范化 / 端口注入 / 健康检查 / 数据落到云库」这一整套链路，用的是标准 PostgreSQL + TLS + Pooler 端点，与 Supabase 的连接方式等价；但**没有在真实的 Supabase 实例上跑过一遍**（切换方案时未重新申请 Supabase 项目）。Supabase 侧额外需要注意的两点已写进第 2 节（必须用 Pooler 端点、密码 URL 编码）与第 8 节（免费版 Pause）。
+*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*

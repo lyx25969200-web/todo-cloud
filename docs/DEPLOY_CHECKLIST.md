@@ -24,7 +24,7 @@
 
 - [ ] 项目页点右上角 **Connect** → **Connection string** → **URI** 标签
 - [ ] **Connection Method 选 `Session pooler`**
-- [ ] 复制整条 URI，存到记事本，命名 `SUPABASE_URL`
+- [ ] 复制整条 URI，存到记事本备用（备忘名 `SUPABASE_URL`）。注意这只是笔记里的称呼，**不是环境变量名**，真正要填的变量名是 `DATABASE_URL`
 - [ ] 确认 Database 是 `postgres`、用户是 `postgres.<project-ref>`
 
 **正确形态（Session Pooler，端口 5432）：**
